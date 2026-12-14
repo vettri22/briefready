@@ -202,7 +202,16 @@ export function BriefWorkspace() {
       if (json.ok && json.data) {
         setClientReviews(json.data.client_reviews ?? []);
         if (json.data.status) {
-          updateActiveProject((p) => ({ ...p, status: json.data!.status }));
+          updateActiveProject((p) => ({
+            ...p,
+            status: json.data!.status,
+            approvedBriefVersion:
+              json.data!.status === "approved"
+                ? p.briefVersion
+                : json.data!.status === "draft"
+                  ? null
+                  : p.approvedBriefVersion,
+          }));
         }
       }
     } catch {
@@ -496,17 +505,10 @@ export function BriefWorkspace() {
         onAuthenticated={(email) => {
           setUserEmail(email);
           if (activeProject.livingBrief) {
-            void fetch("/api/projects", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                id: activeProject.id,
-                title: activeProject.title,
-                clientName: activeProject.clientName,
-                analysis: activeProject.latestAnalysis ?? undefined,
-                livingBrief: activeProject.livingBrief,
-              }),
-            });
+            void syncProjectToCloud(
+              activeProject,
+              activeProject.latestAnalysis ?? undefined
+            );
           }
         }}
         onContinueAsGuest={() => setGuestMode(true)}

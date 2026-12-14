@@ -136,13 +136,17 @@ export function updateProjectBriefInRecord(
     : project.briefVersion;
   const shouldInvalidateApproval =
     project.status === "approved" &&
-    project.approvedBriefVersion !== null &&
-    nextVersion > project.approvedBriefVersion;
+    (incrementVersion ||
+      (project.approvedBriefVersion !== null &&
+        nextVersion > project.approvedBriefVersion));
 
   return {
     ...project,
     title: updatedBrief.overview.projectName || project.title,
     status: shouldInvalidateApproval ? "draft" : project.status,
+    approvedBriefVersion: shouldInvalidateApproval
+      ? null
+      : project.approvedBriefVersion,
     briefVersion: nextVersion,
     livingBrief: updatedBrief,
     updatedAt: now,
