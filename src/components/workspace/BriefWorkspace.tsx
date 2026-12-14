@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { FileEdit, LineChart } from "lucide-react";
 import { AuthModal } from "@/components/auth/AuthModal";
+import { LoginGate } from "@/components/auth/LoginGate";
 import { AnalysisResultsView } from "@/components/dashboard/AnalysisResultsView";
 import { LivingBriefEditor } from "@/components/editor/LivingBriefEditor";
 import { AppShell, type ActiveNavTab } from "@/components/layout/AppShell";
@@ -67,6 +68,8 @@ export function BriefWorkspace() {
   const [showHistory, setShowHistory] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [guestMode, setGuestMode] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   const [isCloudSyncing, setIsCloudSyncing] = useState(false);
 
   const activeProject: ProjectRecord =
@@ -91,10 +94,14 @@ export function BriefWorkspace() {
       const supabase = getSupabaseBrowserClient();
       if (supabase) {
         void supabase.auth.getUser().then(({ data }) => {
-          if (active && data.user?.email) {
+          if (!active) return;
+          if (data.user?.email) {
             setUserEmail(data.user.email);
           }
+          setAuthChecked(true);
         });
+      } else {
+        setAuthChecked(true);
       }
     });
     return () => {
@@ -413,6 +420,24 @@ export function BriefWorkspace() {
       await supabase.auth.signOut();
     }
     setUserEmail(null);
+    setGuestMode(false);
+  }
+
+  if (!authChecked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-xs text-slate-400">
+        Loading BriefReady…
+      </div>
+    );
+  }
+
+  if (!userEmail && !guestMode) {
+    return (
+      <LoginGate
+        onAuthenticated={(email) => setUserEmail(email)}
+        onContinueAsGuest={() => setGuestMode(true)}
+      />
+    );
   }
 
   const analysisResult = activeProject.latestAnalysis;
