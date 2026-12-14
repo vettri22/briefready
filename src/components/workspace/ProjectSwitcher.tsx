@@ -26,6 +26,7 @@ interface ProjectSwitcherProps {
   onDeleteProject: (projectId: string) => void;
   onToggleHistory: () => void;
   onOpenAuth: () => void;
+  onDemoSignIn?: () => void;
   onSignOut: () => void;
 }
 
@@ -59,6 +60,7 @@ export function ProjectSwitcher({
   onDeleteProject,
   onToggleHistory,
   onOpenAuth,
+  onDemoSignIn,
   onSignOut,
 }: ProjectSwitcherProps) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -223,13 +225,29 @@ export function ProjectSwitcher({
                 <HardDrive className="h-3 w-3 text-cyan-400" />
                 Guest Local Mode
               </span>
+              <span
+                title="Judge Demo Account"
+                className="rounded-lg border border-violet-500/25 bg-violet-500/10 px-2.5 py-1 font-mono text-[10px] text-violet-200"
+              >
+                Demo: demo@briefready.app / BriefReadyDemo2026!
+              </span>
+              {onDemoSignIn && (
+                <button
+                  type="button"
+                  onClick={onDemoSignIn}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-xs font-medium text-emerald-200 hover:bg-emerald-500/25"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  Demo Sign In
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onOpenAuth}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-200 hover:bg-cyan-500/20"
               >
                 <LogIn className="h-3.5 w-3.5" />
-                Sign In for Cloud Sync
+                Sign In
               </button>
             </>
           )}

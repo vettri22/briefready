@@ -384,6 +384,29 @@ export function BriefWorkspace() {
     setShowHistory(false);
   }
 
+  async function handleDemoSignIn() {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setIsCloudSyncing(true);
+    try {
+      const { data, error: signInErr } =
+        await supabase.auth.signInWithPassword({
+          email: "demo@briefready.app",
+          password: "BriefReadyDemo2026!",
+        });
+      if (!signInErr && data.user?.email) {
+        setUserEmail(data.user.email);
+      } else {
+        setAuthModalOpen(true);
+      }
+    } finally {
+      setIsCloudSyncing(false);
+    }
+  }
+
   async function handleSignOut() {
     const supabase = getSupabaseBrowserClient();
     if (supabase) {
@@ -413,6 +436,7 @@ export function BriefWorkspace() {
         onDeleteProject={handleDeleteProject}
         onToggleHistory={() => setShowHistory((p) => !p)}
         onOpenAuth={() => setAuthModalOpen(true)}
+        onDemoSignIn={handleDemoSignIn}
         onSignOut={handleSignOut}
       />
 
