@@ -11,6 +11,7 @@ import {
   FileDown,
   FileText,
   HelpCircle,
+  Link2,
   Plus,
   RotateCcw,
   Save,
@@ -37,6 +38,9 @@ interface LivingBriefEditorProps {
   brief: LivingBriefDocument;
   hasUnsavedChanges: boolean;
   lastSavedAt: string | null;
+  projectId?: string;
+  isAuthenticated?: boolean;
+  onOpenAuth?: () => void;
   onChange: (updated: LivingBriefDocument) => void;
   onSave: () => void;
   onResetToAi: () => void;
@@ -76,6 +80,9 @@ export function LivingBriefEditor({
   brief,
   hasUnsavedChanges,
   lastSavedAt,
+  projectId,
+  isAuthenticated = false,
+  onOpenAuth,
   onChange,
   onSave,
   onResetToAi,
@@ -95,6 +102,73 @@ export function LivingBriefEditor({
   });
   const [newSectionTitle, setNewSectionTitle] = useState("");
   const [showOriginalRequest, setShowOriginalRequest] = useState(false);
+  const [shareLoading, setShareLoading] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [shareLinkData, setShareLinkData] = useState<{
+    linkId: string;
+    reviewUrl: string;
+    briefVersion: number;
+    expiresAt: string;
+  } | null>(null);
+  const [copiedShareLink, setCopiedShareLink] = useState(false);
+
+  async function handleCreateReviewLink() {
+    if (!projectId) return;
+    setShareLoading(true);
+    setShareError(null);
+    try {
+      const res = await fetch(
+        `/api/projects/${encodeURIComponent(projectId)}/review-link`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ expiresInDays: 14 }),
+        }
+      );
+      const json = (await res.json()) as {
+        ok: boolean;
+        data?: {
+          linkId: string;
+          reviewPath: string;
+          briefVersion: number;
+          expiresAt: string;
+        };
+        error?: { message: string };
+      };
+      if (!res.ok || !json.ok || !json.data) {
+        setShareError(json.error?.message ?? "Could not create review link.");
+        return;
+      }
+      setShareLinkData({
+        linkId: json.data.linkId,
+        reviewUrl: `${window.location.origin}${json.data.reviewPath}`,
+        briefVersion: json.data.briefVersion,
+        expiresAt: json.data.expiresAt,
+      });
+    } catch {
+      setShareError("Network error while creating review link.");
+    } finally {
+      setShareLoading(false);
+    }
+  }
+
+  async function handleRevokeReviewLink() {
+    if (!projectId || !shareLinkData) return;
+    setShareLoading(true);
+    try {
+      await fetch(
+        `/api/projects/${encodeURIComponent(projectId)}/review-link`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ linkId: shareLinkData.linkId }),
+        }
+      );
+      setShareLinkData(null);
+    } finally {
+      setShareLoading(false);
+    }
+  }
 
   function updateBrief(updater: (prev: LivingBriefDocument) => LivingBriefDocument) {
     const next = updater(brief);
@@ -949,6 +1023,8 @@ export function LivingBriefEditor({
       {/* Client Clarification Questions */}
       <ClarificationQuestionsPanel
         questions={brief.clarificationQuestions ?? []}
+        projectName={brief.overview.projectName}
+        projectType={brief.overview.projectType}
         onChange={(updated) =>
           updateBrief((prev) => ({
             ...prev,
@@ -1052,6 +1128,87 @@ export function LivingBriefEditor({
             Add Section
           </button>
         </div>
+      </section>
+
+      {/* Client Review & Approval Portal Link */}
+      <section className="rounded-2xl border border-cyan-500/25 bg-[#090e1f]/95 p-5 sm:p-6 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Link2 className="h-4 w-4 text-cyan-400" />
+            <h2 className="text-base font-semibold text-slate-100">
+              Client Review &amp; Approval Portal
+            </h2>
+          </div>
+          {isAuthenticated ? (
+            <button
+              type="button"
+              onClick={handleCreateReviewLink}
+              disabled={shareLoading}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-3.5 py-1.5 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
+            >
+              <Link2 className="h-3.5 w-3.5" />
+              {shareLoading ? "Generating Link…" : "Share for Client Review"}
+            </button>
+          ) : (
+            onOpenAuth && (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-500/20"
+              >
+                Sign In to Share Review Link
+              </button>
+            )
+          )}
+        </div>
+        <p className="text-xs text-slate-400">
+          Generates a versioned, token-gated snapshot link so your client can
+          answer clarification questions and approve or request changes.
+        </p>
+
+        {shareError && (
+          <p role="alert" className="text-xs text-rose-400">
+            {shareError}
+          </p>
+        )}
+
+        {shareLinkData && (
+          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-300">
+              <span>
+                Snapshot v{shareLinkData.briefVersion} ready &middot; Expires{" "}
+                {new Date(shareLinkData.expiresAt).toLocaleDateString()}
+              </span>
+              <button
+                type="button"
+                onClick={handleRevokeReviewLink}
+                className="text-rose-300 hover:underline"
+              >
+                Revoke Link
+              </button>
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                readOnly
+                aria-label="Client review URL"
+                value={shareLinkData.reviewUrl}
+                className="flex-1 rounded-lg border border-slate-800 bg-[#050814] px-2.5 py-1.5 font-mono text-[11px] text-cyan-200"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(shareLinkData.reviewUrl);
+                  setCopiedShareLink(true);
+                  window.setTimeout(() => setCopiedShareLink(false), 1800);
+                }}
+                className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+              >
+                {copiedShareLink ? "Copied!" : "Copy"}
+              </button>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );

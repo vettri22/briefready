@@ -2,22 +2,33 @@
 
 import { useEffect, useState } from "react";
 import { FileEdit, LineChart } from "lucide-react";
+import { AuthModal } from "@/components/auth/AuthModal";
 import { AnalysisResultsView } from "@/components/dashboard/AnalysisResultsView";
 import { LivingBriefEditor } from "@/components/editor/LivingBriefEditor";
 import { AppShell, type ActiveNavTab } from "@/components/layout/AppShell";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingState } from "@/components/ui/LoadingState";
+import { AnalysisHistoryDrawer } from "@/components/workspace/AnalysisHistoryDrawer";
+import { ProjectSwitcher } from "@/components/workspace/ProjectSwitcher";
 import { RequestInputPanel } from "@/components/workspace/RequestInputPanel";
 import {
-  clearBriefStateFromStorage,
   createLivingBriefFromAnalysis,
-  loadBriefStateFromStorage,
-  saveBriefStateToStorage,
   type LivingBriefDocument,
 } from "@/lib/brief/living-brief";
 import { SAMPLE_CLIENT_REQUESTS } from "@/lib/constants/samples";
+import {
+  appendAnalysisToProject,
+  createEmptyProjectRecord,
+  loadProjectsWorkspaceFromStorage,
+  saveProjectsWorkspaceToStorage,
+  updateProjectBriefInRecord,
+  type AnalysisHistoryEntry,
+  type LocalProjectsStore,
+  type ProjectRecord,
+} from "@/lib/projects/project-store";
 import { analyzeRequestBodySchema } from "@/lib/schemas/analysis";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type {
   AnalysisStatus,
   BriefAnalysisResult,
@@ -27,33 +38,63 @@ import type {
 
 export function BriefWorkspace() {
   const [activeTab, setActiveTab] = useState<ActiveNavTab>("workspace");
-  const [projectTitle, setProjectTitle] = useState("");
-  const [rawRequest, setRawRequest] = useState("");
+  const [store, setStore] = useState<LocalProjectsStore>({
+    version: 1,
+    activeProjectId: "initial-project",
+    projects: [
+      {
+        id: "initial-project",
+        title: "Untitled Project",
+        clientName: "",
+        status: "draft",
+        briefVersion: 1,
+        approvedBriefVersion: null,
+        projectTitleInput: "",
+        rawRequestInput: "",
+        latestAnalysis: null,
+        livingBrief: null,
+        analysisHistory: [],
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    ],
+  });
   const [selectedSampleId, setSelectedSampleId] = useState<string | null>(null);
   const [status, setStatus] = useState<AnalysisStatus>("idle");
   const [error, setError] = useState<WorkspaceError | null>(null);
-  const [analysisResult, setAnalysisResult] =
-    useState<BriefAnalysisResult | null>(null);
-  const [livingBrief, setLivingBrief] = useState<LivingBriefDocument | null>(
-    null
-  );
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [isCloudSyncing, setIsCloudSyncing] = useState(false);
 
-  // Hydrate saved brief from browser localStorage after mount
+  const activeProject: ProjectRecord =
+    store.projects.find((p) => p.id === store.activeProjectId) ??
+    store.projects[0];
+
+  // Hydrate multi-project localStorage store + Supabase auth session after mount
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
-      const persisted = loadBriefStateFromStorage();
-      if (persisted) {
-        setAnalysisResult(persisted.analysisResult);
-        setLivingBrief(persisted.livingBrief);
-        setProjectTitle(persisted.livingBrief.overview.projectName);
-        setRawRequest(persisted.analysisResult.originalRequest);
+      const loaded = loadProjectsWorkspaceFromStorage();
+      setStore(loaded);
+      const current =
+        loaded.projects.find((p) => p.id === loaded.activeProjectId) ??
+        loaded.projects[0];
+      if (current?.latestAnalysis) {
         setStatus("ready");
-        setLastSavedAt(persisted.savedAt);
-        setHasUnsavedChanges(false);
+        setLastSavedAt(current.updatedAt);
+      }
+
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        void supabase.auth.getUser().then(({ data }) => {
+          if (active && data.user?.email) {
+            setUserEmail(data.user.email);
+          }
+        });
       }
     });
     return () => {
@@ -61,13 +102,103 @@ export function BriefWorkspace() {
     };
   }, []);
 
+  function commitStore(nextStore: LocalProjectsStore) {
+    setStore(nextStore);
+    saveProjectsWorkspaceToStorage(nextStore);
+  }
+
+  function updateActiveProject(
+    updater: (proj: ProjectRecord) => ProjectRecord,
+    persistNow = true
+  ) {
+    const nextProjects = store.projects.map((p) =>
+      p.id === activeProject.id ? updater(p) : p
+    );
+    const nextStore: LocalProjectsStore = {
+      ...store,
+      projects: nextProjects,
+    };
+    setStore(nextStore);
+    if (persistNow) {
+      saveProjectsWorkspaceToStorage(nextStore);
+    }
+  }
+
+  async function syncProjectToCloud(project: ProjectRecord, analysis?: BriefAnalysisResult) {
+    if (!userEmail) return;
+    setIsCloudSyncing(true);
+    try {
+      await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: project.title,
+          clientName: project.clientName,
+          analysis,
+          livingBrief: project.livingBrief ?? undefined,
+        }),
+      });
+    } catch {
+      // keep local persistence intact if offline
+    } finally {
+      setIsCloudSyncing(false);
+    }
+  }
+
+  function handleSelectProject(projectId: string) {
+    const target = store.projects.find((p) => p.id === projectId);
+    if (!target) return;
+    commitStore({
+      ...store,
+      activeProjectId: target.id,
+    });
+    setError(null);
+    setSelectedSampleId(null);
+    setHasUnsavedChanges(false);
+    setLastSavedAt(target.updatedAt);
+    setStatus(target.latestAnalysis ? "ready" : "idle");
+  }
+
+  function handleCreateProject(title: string) {
+    const created = createEmptyProjectRecord(title);
+    commitStore({
+      ...store,
+      activeProjectId: created.id,
+      projects: [created, ...store.projects],
+    });
+    setError(null);
+    setSelectedSampleId(null);
+    setHasUnsavedChanges(false);
+    setLastSavedAt(null);
+    setStatus("idle");
+    setActiveTab("workspace");
+  }
+
+  function handleDeleteProject(projectId: string) {
+    if (store.projects.length <= 1) return;
+    const remaining = store.projects.filter((p) => p.id !== projectId);
+    const nextActive =
+      store.activeProjectId === projectId ? remaining[0] : activeProject;
+    commitStore({
+      ...store,
+      activeProjectId: nextActive.id,
+      projects: remaining,
+    });
+    setStatus(nextActive.latestAnalysis ? "ready" : "idle");
+  }
+
   function handleSelectSample(sample: SampleClientRequest) {
-    setProjectTitle(sample.title);
-    setRawRequest(sample.rawRequest);
+    updateActiveProject((p) => ({
+      ...p,
+      title: sample.title,
+      projectTitleInput: sample.title,
+      rawRequestInput: sample.rawRequest,
+      latestAnalysis: null,
+      livingBrief: null,
+      updatedAt: new Date().toISOString(),
+    }));
     setSelectedSampleId(sample.id);
     setError(null);
-    setAnalysisResult(null);
-    setLivingBrief(null);
     setHasUnsavedChanges(false);
     setStatus("idle");
   }
@@ -80,22 +211,24 @@ export function BriefWorkspace() {
   }
 
   function handleClear() {
-    setProjectTitle("");
-    setRawRequest("");
+    updateActiveProject((p) => ({
+      ...p,
+      projectTitleInput: "",
+      rawRequestInput: "",
+      latestAnalysis: null,
+      livingBrief: null,
+      updatedAt: new Date().toISOString(),
+    }));
     setSelectedSampleId(null);
     setError(null);
-    setAnalysisResult(null);
-    setLivingBrief(null);
     setHasUnsavedChanges(false);
-    setLastSavedAt(null);
     setStatus("idle");
-    clearBriefStateFromStorage();
   }
 
   async function handleAnalyze() {
     const parsed = analyzeRequestBodySchema.safeParse({
-      title: projectTitle || undefined,
-      rawRequest,
+      title: activeProject.projectTitleInput || undefined,
+      rawRequest: activeProject.rawRequestInput,
     });
 
     if (!parsed.success) {
@@ -153,17 +286,22 @@ export function BriefWorkspace() {
       }
 
       const nextBrief = createLivingBriefFromAnalysis(payload.data);
-      const savedAt = new Date().toISOString();
-      setAnalysisResult(payload.data);
-      setLivingBrief(nextBrief);
+      const updatedProject = appendAnalysisToProject(
+        activeProject,
+        payload.data,
+        nextBrief
+      );
+      const nextStore: LocalProjectsStore = {
+        ...store,
+        projects: store.projects.map((p) =>
+          p.id === activeProject.id ? updatedProject : p
+        ),
+      };
+      commitStore(nextStore);
       setHasUnsavedChanges(false);
-      setLastSavedAt(savedAt);
+      setLastSavedAt(updatedProject.updatedAt);
       setStatus("ready");
-      saveBriefStateToStorage({
-        analysisResult: payload.data,
-        livingBrief: nextBrief,
-        savedAt,
-      });
+      void syncProjectToCloud(updatedProject, payload.data);
     } catch {
       setError({
         code: "NETWORK_ERROR",
@@ -176,46 +314,86 @@ export function BriefWorkspace() {
   }
 
   function handleSaveBrief() {
-    if (!analysisResult || !livingBrief) return;
-    const savedAt = new Date().toISOString();
-    const ok = saveBriefStateToStorage({
-      analysisResult,
-      livingBrief,
-      savedAt,
+    if (!activeProject.livingBrief) return;
+    const updatedProj = updateProjectBriefInRecord(
+      activeProject,
+      activeProject.livingBrief,
+      true
+    );
+    commitStore({
+      ...store,
+      projects: store.projects.map((p) =>
+        p.id === activeProject.id ? updatedProj : p
+      ),
     });
-    if (ok) {
-      setHasUnsavedChanges(false);
-      setLastSavedAt(savedAt);
-    }
+    setHasUnsavedChanges(false);
+    setLastSavedAt(updatedProj.updatedAt);
   }
 
   function handleResetBriefToAi() {
-    if (!analysisResult) return;
-    const resetBrief = createLivingBriefFromAnalysis(analysisResult);
-    const savedAt = new Date().toISOString();
-    setLivingBrief(resetBrief);
-    setHasUnsavedChanges(false);
-    setLastSavedAt(savedAt);
-    saveBriefStateToStorage({
-      analysisResult,
-      livingBrief: resetBrief,
-      savedAt,
+    if (!activeProject.latestAnalysis) return;
+    const resetBrief = createLivingBriefFromAnalysis(
+      activeProject.latestAnalysis
+    );
+    const updatedProj = updateProjectBriefInRecord(
+      activeProject,
+      resetBrief,
+      true
+    );
+    commitStore({
+      ...store,
+      projects: store.projects.map((p) =>
+        p.id === activeProject.id ? updatedProj : p
+      ),
     });
+    setHasUnsavedChanges(false);
+    setLastSavedAt(updatedProj.updatedAt);
   }
 
   function handleClarificationQuestionsChange(
     updated: LivingBriefDocument["clarificationQuestions"]
   ) {
-    setLivingBrief((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        clarificationQuestions: updated,
-        updatedAt: new Date().toISOString(),
-      };
-    });
+    if (!activeProject.livingBrief) return;
+    const nextBrief: LivingBriefDocument = {
+      ...activeProject.livingBrief,
+      clarificationQuestions: updated,
+      updatedAt: new Date().toISOString(),
+    };
+    updateActiveProject(
+      (p) => ({
+        ...p,
+        livingBrief: nextBrief,
+      }),
+      false
+    );
     setHasUnsavedChanges(true);
   }
+
+  function handleRestoreHistory(entry: AnalysisHistoryEntry) {
+    const restoredBrief = createLivingBriefFromAnalysis(entry.analysis);
+    updateActiveProject((p) => ({
+      ...p,
+      projectTitleInput: restoredBrief.overview.projectName,
+      rawRequestInput: entry.originalRequest,
+      latestAnalysis: entry.analysis,
+      livingBrief: restoredBrief,
+      updatedAt: new Date().toISOString(),
+    }));
+    setStatus("ready");
+    setHasUnsavedChanges(false);
+    setShowHistory(false);
+  }
+
+  async function handleSignOut() {
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    setUserEmail(null);
+  }
+
+  const analysisResult = activeProject.latestAnalysis;
+  const livingBrief = activeProject.livingBrief;
 
   return (
     <AppShell
@@ -224,6 +402,27 @@ export function BriefWorkspace() {
       hasAnalysis={Boolean(analysisResult)}
       hasUnsavedBriefChanges={hasUnsavedChanges}
     >
+      <ProjectSwitcher
+        projects={store.projects}
+        activeProject={activeProject}
+        userEmail={userEmail}
+        isCloudSyncing={isCloudSyncing}
+        showHistory={showHistory}
+        onSelectProject={handleSelectProject}
+        onCreateProject={handleCreateProject}
+        onDeleteProject={handleDeleteProject}
+        onToggleHistory={() => setShowHistory((p) => !p)}
+        onOpenAuth={() => setAuthModalOpen(true)}
+        onSignOut={handleSignOut}
+      />
+
+      {showHistory && (
+        <AnalysisHistoryDrawer
+          history={activeProject.analysisHistory}
+          onRestoreEntry={handleRestoreHistory}
+        />
+      )}
+
       {activeTab === "analysis" && (
         <div>
           {analysisResult ? (
@@ -232,13 +431,15 @@ export function BriefWorkspace() {
               onReanalyze={handleAnalyze}
               onOpenEditor={() => setActiveTab("editor")}
               clarificationQuestions={livingBrief?.clarificationQuestions ?? []}
-              onClarificationQuestionsChange={handleClarificationQuestionsChange}
+              onClarificationQuestionsChange={
+                handleClarificationQuestionsChange
+              }
             />
           ) : (
             <div className="rounded-2xl border border-slate-800/80 bg-[#090e1f]/90 p-8 text-center">
               <LineChart className="mx-auto h-8 w-8 text-violet-400" />
               <h2 className="mt-3 text-base font-semibold text-slate-100">
-                No analysis run yet
+                No analysis run yet for &ldquo;{activeProject.title}&rdquo;
               </h2>
               <p className="mt-1 text-xs text-slate-400">
                 Submit a client request in Workspace to view verified
@@ -263,8 +464,17 @@ export function BriefWorkspace() {
               brief={livingBrief}
               hasUnsavedChanges={hasUnsavedChanges}
               lastSavedAt={lastSavedAt}
+              projectId={activeProject.id}
+              isAuthenticated={Boolean(userEmail)}
+              onOpenAuth={() => setAuthModalOpen(true)}
               onChange={(updated) => {
-                setLivingBrief(updated);
+                updateActiveProject(
+                  (p) => ({
+                    ...p,
+                    livingBrief: updated,
+                  }),
+                  false
+                );
                 setHasUnsavedChanges(true);
               }}
               onSave={handleSaveBrief}
@@ -297,17 +507,24 @@ export function BriefWorkspace() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
           <div className="lg:col-span-5">
             <RequestInputPanel
-              projectTitle={projectTitle}
-              rawRequest={rawRequest}
+              projectTitle={activeProject.projectTitleInput}
+              rawRequest={activeProject.rawRequestInput}
               selectedSampleId={selectedSampleId}
               isAnalyzing={status === "loading"}
               fieldError={error?.fieldErrors?.rawRequest}
               onProjectTitleChange={(val) => {
-                setProjectTitle(val);
+                updateActiveProject((p) => ({
+                  ...p,
+                  projectTitleInput: val,
+                  title: val.trim() || p.title,
+                }));
                 if (error) setError(null);
               }}
               onRawRequestChange={(val) => {
-                setRawRequest(val);
+                updateActiveProject((p) => ({
+                  ...p,
+                  rawRequestInput: val,
+                }));
                 setSelectedSampleId(null);
                 if (error) {
                   setError(null);
@@ -354,6 +571,21 @@ export function BriefWorkspace() {
           </div>
         </div>
       )}
+
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={() => {
+          const supabase = getSupabaseBrowserClient();
+          if (supabase) {
+            void supabase.auth.getUser().then(({ data }) => {
+              if (data.user?.email) {
+                setUserEmail(data.user.email);
+              }
+            });
+          }
+        }}
+      />
     </AppShell>
   );
 }

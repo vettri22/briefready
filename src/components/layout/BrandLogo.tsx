@@ -45,7 +45,7 @@ export function BrandLogo({ className, showTagline = false }: BrandLogoProps) {
             Brief<span className="text-cyan-400">Ready</span>
           </span>
           <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-violet-300">
-            Phase 4
+            Round 3
           </span>
         </div>
         {showTagline && (

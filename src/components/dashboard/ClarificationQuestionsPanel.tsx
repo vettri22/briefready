@@ -10,6 +10,7 @@ import {
   Quote,
   Trash2,
 } from "lucide-react";
+import { ClarificationComposerPanel } from "@/components/dashboard/ClarificationComposerPanel";
 import {
   formatQuestionsForCopy,
   normalizeQuestionKey,
@@ -22,6 +23,8 @@ import { cn } from "@/lib/utils/cn";
 interface ClarificationQuestionsPanelProps {
   questions: ClarificationQuestion[];
   onChange: (updated: ClarificationQuestion[]) => void;
+  projectName?: string;
+  projectType?: string;
 }
 
 type PriorityFilter = "ALL" | ClarificationPriority;
@@ -41,6 +44,8 @@ const PRIORITY_LABEL: Record<ClarificationPriority, string> = {
 export function ClarificationQuestionsPanel({
   questions,
   onChange,
+  projectName = "Project Brief",
+  projectType = "Digital Project",
 }: ClarificationQuestionsPanelProps) {
   const [filter, setFilter] = useState<PriorityFilter>("ALL");
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -362,6 +367,12 @@ export function ClarificationQuestionsPanel({
           </p>
         )}
       </div>
+
+      <ClarificationComposerPanel
+        projectName={projectName}
+        projectType={projectType}
+        questions={sorted}
+      />
     </section>
   );
 }

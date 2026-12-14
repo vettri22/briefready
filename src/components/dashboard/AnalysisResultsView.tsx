@@ -745,6 +745,8 @@ export function AnalysisResultsView({
         <ClarificationQuestionsPanel
           questions={clarificationQuestions}
           onChange={onClarificationQuestionsChange}
+          projectName={result.projectOverview.projectName}
+          projectType={result.projectOverview.inferredDomain}
         />
       )}
     </div>
