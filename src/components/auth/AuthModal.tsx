@@ -175,6 +175,30 @@ export function AuthModal({
           </button>
         </form>
 
+        <div className="mt-4 rounded-xl border border-cyan-500/25 bg-cyan-500/[0.05] p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-cyan-300">
+              Judge / Demo Credentials
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signin");
+                setEmail("demo@briefready.app");
+                setPassword("BriefReadyDemo2026!");
+                setError(null);
+              }}
+              className="rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/25"
+            >
+              Fill Demo Credentials
+            </button>
+          </div>
+          <div className="mt-2 space-y-0.5 font-mono text-[11px] text-slate-300">
+            <div>Email: demo@briefready.app</div>
+            <div>Password: BriefReadyDemo2026!</div>
+          </div>
+        </div>
+
         <div className="mt-4 border-t border-slate-800 pt-3 text-center text-xs text-slate-400">
           {mode === "signin" ? (
             <button
