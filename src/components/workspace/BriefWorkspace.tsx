@@ -5,7 +5,10 @@ import { FileEdit, LineChart } from "lucide-react";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { LoginGate } from "@/components/auth/LoginGate";
 import { AnalysisResultsView } from "@/components/dashboard/AnalysisResultsView";
-import { LivingBriefEditor } from "@/components/editor/LivingBriefEditor";
+import {
+  LivingBriefEditor,
+  type ClientReviewRecord,
+} from "@/components/editor/LivingBriefEditor";
 import { AppShell, type ActiveNavTab } from "@/components/layout/AppShell";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -71,6 +74,7 @@ export function BriefWorkspace() {
   const [guestMode, setGuestMode] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [isCloudSyncing, setIsCloudSyncing] = useState(false);
+  const [clientReviews, setClientReviews] = useState<ClientReviewRecord[]>([]);
 
   const activeProject: ProjectRecord =
     store.projects.find((p) => p.id === store.activeProjectId) ??
@@ -131,24 +135,78 @@ export function BriefWorkspace() {
     }
   }
 
-  async function syncProjectToCloud(project: ProjectRecord, analysis?: BriefAnalysisResult) {
+  async function syncProjectToCloud(
+    project: ProjectRecord,
+    analysis?: BriefAnalysisResult
+  ) {
     if (!userEmail) return;
     setIsCloudSyncing(true);
     try {
-      await fetch("/api/projects", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: project.title,
-          clientName: project.clientName,
-          analysis,
-          livingBrief: project.livingBrief ?? undefined,
-        }),
-      });
+      const patchRes = await fetch(
+        `/api/projects/${encodeURIComponent(project.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: project.title,
+            clientName: project.clientName,
+            analysis,
+            livingBrief: project.livingBrief ?? undefined,
+            incrementBriefVersion: !analysis,
+          }),
+        }
+      );
+
+      if (patchRes.status === 404) {
+        await fetch("/api/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: project.id,
+            title: project.title,
+            clientName: project.clientName,
+            analysis,
+            livingBrief: project.livingBrief ?? undefined,
+          }),
+        });
+      }
     } catch {
       // keep local persistence intact if offline
     } finally {
       setIsCloudSyncing(false);
+    }
+  }
+
+  async function refreshActiveProjectReviews() {
+    if (!userEmail) return;
+    try {
+      const res = await fetch(
+        `/api/projects/${encodeURIComponent(activeProject.id)}`
+      );
+      if (!res.ok) {
+        if (res.status === 404 && activeProject.livingBrief) {
+          await syncProjectToCloud(
+            activeProject,
+            activeProject.latestAnalysis ?? undefined
+          );
+        }
+        return;
+      }
+      const json = (await res.json()) as {
+        ok: boolean;
+        data?: {
+          status: ProjectRecord["status"];
+          client_reviews?: ClientReviewRecord[];
+        };
+      };
+      if (json.ok && json.data) {
+        setClientReviews(json.data.client_reviews ?? []);
+        if (json.data.status) {
+          updateActiveProject((p) => ({ ...p, status: json.data!.status }));
+        }
+      }
+    } catch {
+      // ignore offline errors
     }
   }
 
@@ -335,6 +393,7 @@ export function BriefWorkspace() {
     });
     setHasUnsavedChanges(false);
     setLastSavedAt(updatedProj.updatedAt);
+    void syncProjectToCloud(updatedProj);
   }
 
   function handleResetBriefToAi() {
@@ -434,7 +493,22 @@ export function BriefWorkspace() {
   if (!userEmail && !guestMode) {
     return (
       <LoginGate
-        onAuthenticated={(email) => setUserEmail(email)}
+        onAuthenticated={(email) => {
+          setUserEmail(email);
+          if (activeProject.livingBrief) {
+            void fetch("/api/projects", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                id: activeProject.id,
+                title: activeProject.title,
+                clientName: activeProject.clientName,
+                analysis: activeProject.latestAnalysis ?? undefined,
+                livingBrief: activeProject.livingBrief,
+              }),
+            });
+          }
+        }}
         onContinueAsGuest={() => setGuestMode(true)}
       />
     );
@@ -514,7 +588,11 @@ export function BriefWorkspace() {
               hasUnsavedChanges={hasUnsavedChanges}
               lastSavedAt={lastSavedAt}
               projectId={activeProject.id}
+              projectStatus={activeProject.status}
+              briefVersion={activeProject.briefVersion}
               isAuthenticated={Boolean(userEmail)}
+              clientReviews={clientReviews}
+              onRefreshReviews={refreshActiveProjectReviews}
               onOpenAuth={() => setAuthModalOpen(true)}
               onChange={(updated) => {
                 updateActiveProject(

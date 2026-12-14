@@ -5,6 +5,7 @@ import { briefAnalysisResultSchema } from "@/lib/schemas/analysis";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 const createProjectBodySchema = z.object({
+  id: z.string().uuid().optional(),
   title: z.string().trim().min(1, "Project title is required.").max(120),
   clientName: z.string().trim().max(120).optional().default(""),
   analysis: briefAnalysisResultSchema.optional(),
@@ -165,6 +166,7 @@ export async function POST(request: Request) {
   const { data: createdProject, error: insertError } = await supabase
     .from("projects")
     .insert({
+      ...(parsed.data.id ? { id: parsed.data.id } : {}),
       owner_id: user.id,
       title: parsed.data.title,
       client_name: parsed.data.clientName,

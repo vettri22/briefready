@@ -34,12 +34,31 @@ import type {
 } from "@/lib/brief/living-brief";
 import { cn } from "@/lib/utils/cn";
 
+export interface ClientReviewRecord {
+  id: string;
+  reviewed_brief_version: number;
+  reviewer_name: string;
+  reviewer_email: string;
+  decision: "approved" | "changes_requested" | "commented";
+  question_answers: Array<{
+    questionId: string;
+    questionText: string;
+    answer: string;
+  }>;
+  general_notes: string;
+  created_at: string;
+}
+
 interface LivingBriefEditorProps {
   brief: LivingBriefDocument;
   hasUnsavedChanges: boolean;
   lastSavedAt: string | null;
   projectId?: string;
+  projectStatus?: "draft" | "in_review" | "changes_requested" | "approved";
+  briefVersion?: number;
   isAuthenticated?: boolean;
+  clientReviews?: ClientReviewRecord[];
+  onRefreshReviews?: () => Promise<void> | void;
   onOpenAuth?: () => void;
   onChange: (updated: LivingBriefDocument) => void;
   onSave: () => void;
@@ -81,7 +100,11 @@ export function LivingBriefEditor({
   hasUnsavedChanges,
   lastSavedAt,
   projectId,
+  projectStatus = "draft",
+  briefVersion = 1,
   isAuthenticated = false,
+  clientReviews = [],
+  onRefreshReviews,
   onOpenAuth,
   onChange,
   onSave,
@@ -1138,17 +1161,31 @@ export function LivingBriefEditor({
             <h2 className="text-base font-semibold text-slate-100">
               Client Review &amp; Approval Portal
             </h2>
+            <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-300">
+              v{briefVersion} &middot; {projectStatus.replace("_", " ")}
+            </span>
           </div>
           {isAuthenticated ? (
-            <button
-              type="button"
-              onClick={handleCreateReviewLink}
-              disabled={shareLoading}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-3.5 py-1.5 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
-            >
-              <Link2 className="h-3.5 w-3.5" />
-              {shareLoading ? "Generating Link…" : "Share for Client Review"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {onRefreshReviews && (
+                <button
+                  type="button"
+                  onClick={() => void onRefreshReviews()}
+                  className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+                >
+                  Refresh Client Responses
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleCreateReviewLink}
+                disabled={shareLoading}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-3.5 py-1.5 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
+              >
+                <Link2 className="h-3.5 w-3.5" />
+                {shareLoading ? "Generating Link…" : "Share for Client Review"}
+              </button>
+            </div>
           ) : (
             onOpenAuth && (
               <button
@@ -1207,6 +1244,68 @@ export function LivingBriefEditor({
                 {copiedShareLink ? "Copied!" : "Copy"}
               </button>
             </div>
+          </div>
+        )}
+
+        {isAuthenticated && (
+          <div className="mt-3 space-y-2.5 border-t border-slate-800/80 pt-3">
+            <div className="text-xs font-semibold text-slate-200">
+              Client Responses &amp; Approvals ({clientReviews.length})
+            </div>
+            {clientReviews.length === 0 ? (
+              <p className="text-xs text-slate-500">
+                No client responses submitted yet.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {clientReviews.map((rev) => (
+                  <article
+                    key={rev.id}
+                    className="rounded-xl border border-slate-800 bg-[#0d1428]/70 p-3.5 space-y-2 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-100">
+                        {rev.reviewer_name}
+                        {rev.reviewer_email ? ` (${rev.reviewer_email})` : ""}
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase",
+                          rev.decision === "approved"
+                            ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
+                            : "border-amber-500/35 bg-amber-500/15 text-amber-300"
+                        )}
+                      >
+                        {rev.decision.replace("_", " ")} &middot; v
+                        {rev.reviewed_brief_version}
+                      </span>
+                    </div>
+                    {rev.question_answers.length > 0 && (
+                      <div className="space-y-1.5">
+                        {rev.question_answers.map((qa) => (
+                          <div
+                            key={qa.questionId}
+                            className="rounded-lg border border-slate-800 bg-[#050814] p-2 text-[11px]"
+                          >
+                            <div className="text-slate-400">
+                              Q: {qa.questionText}
+                            </div>
+                            <div className="mt-0.5 text-cyan-200">
+                              A: {qa.answer}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {rev.general_notes && (
+                      <p className="text-[11px] text-slate-300">
+                        <strong>Notes:</strong> {rev.general_notes}
+                      </p>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </section>
