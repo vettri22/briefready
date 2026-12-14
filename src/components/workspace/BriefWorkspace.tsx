@@ -559,6 +559,10 @@ export function BriefWorkspace() {
               onClarificationQuestionsChange={
                 handleClarificationQuestionsChange
               }
+              projectStatus={activeProject.status}
+              briefVersion={activeProject.briefVersion}
+              approvedBriefVersion={activeProject.approvedBriefVersion}
+              clientReviews={clientReviews}
             />
           ) : (
             <div className="rounded-2xl border border-slate-800/80 bg-[#090e1f]/90 p-8 text-center">
@@ -691,6 +695,10 @@ export function BriefWorkspace() {
                 onClarificationQuestionsChange={
                   handleClarificationQuestionsChange
                 }
+                projectStatus={activeProject.status}
+                briefVersion={activeProject.briefVersion}
+                approvedBriefVersion={activeProject.approvedBriefVersion}
+                clientReviews={clientReviews}
               />
             )}
 

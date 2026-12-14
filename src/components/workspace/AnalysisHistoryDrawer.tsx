@@ -45,7 +45,8 @@ export function AnalysisHistoryDrawer({
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
                     <ShieldCheck className="h-2.5 w-2.5" />
-                    {entry.scopeIntegrityPct}% Evidence
+                    {entry.analysis.confirmedRequirements.length} SAID &middot;{" "}
+                    {entry.analysis.missingDecisions.length} MISSING
                   </span>
                 </div>
                 <p className="mt-1.5 line-clamp-2 text-xs text-slate-300">

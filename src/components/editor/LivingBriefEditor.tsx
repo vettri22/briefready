@@ -295,11 +295,14 @@ export function LivingBriefEditor({
   return (
     <div className="space-y-6">
       {/* Editor Toolbar */}
-      <div className="sticky top-[65px] z-20 rounded-2xl border border-slate-800/90 bg-[#090e1f]/95 p-4 shadow-xl backdrop-blur-xl">
+      <div className="sticky top-[65px] z-20 rounded-2xl border border-slate-800/90 bg-[#090e1f]/95 p-4 shadow-[0_14px_40px_-14px_rgba(0,0,0,0.85)] backdrop-blur-xl">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="font-mono text-xs font-semibold uppercase tracking-wider text-cyan-400">
               Living Project Brief
+            </span>
+            <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-300">
+              v{briefVersion}
             </span>
             {hasUnsavedChanges ? (
               <span
@@ -514,7 +517,8 @@ export function LivingBriefEditor({
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
             <CheckCircle2 className="h-4 w-4" />
             <span>
-              A. Confirmed Requirements ({brief.confirmedRequirements.length})
+              A. SAID — Confirmed Requirements (
+              {brief.confirmedRequirements.length})
             </span>
           </div>
           {brief.confirmedRequirements.length === 0 ? (
@@ -569,7 +573,7 @@ export function LivingBriefEditor({
           <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
             <HelpCircle className="h-4 w-4" />
             <span>
-              B. Unclear Requirements — TO BE CONFIRMED (
+              B. UNCLEAR Requirements — TO BE CONFIRMED (
               {brief.unclearRequirements.length})
             </span>
           </div>
@@ -623,7 +627,7 @@ export function LivingBriefEditor({
           <div className="flex items-center gap-2 text-xs font-semibold text-rose-300">
             <AlertTriangle className="h-4 w-4" />
             <span>
-              C. Missing Decisions ({brief.missingDecisions.length})
+              C. MISSING Decisions ({brief.missingDecisions.length})
             </span>
           </div>
           {brief.missingDecisions.length === 0 ? (

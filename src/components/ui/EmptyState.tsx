@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   FileSearch,
   HelpCircle,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 
@@ -25,56 +26,68 @@ export function EmptyState({ onLoadSample }: EmptyStateProps) {
           </span>
         </div>
 
-        <h2 className="text-xl font-semibold tracking-tight text-slate-100">
-          Evidence-based brief workspace
+        <h2 className="text-xl font-semibold tracking-tight text-slate-50">
+          Know what was said. Discover what is missing. Agree before you build.
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-400">
-          Paste a client email, Slack thread, or discovery call transcript on
-          the left. BriefReady separates what the client explicitly confirmed
-          from what remains ambiguous or undecided—without inventing scope.
+          BriefReady helps freelancers understand the real scope of a project
+          before committing to it — separating verified client statements from
+          ambiguities, missing decisions, and client-approved agreements.
         </p>
 
-        <div className="mt-6 space-y-3">
-          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-4">
-            <div className="flex items-start gap-3">
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-3.5">
+            <div className="flex items-start gap-2.5">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
               <div>
-                <h3 className="text-sm font-medium text-slate-200">
-                  Confirmed Requirements
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                  SAID
                 </h3>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
-                  Backed by verbatim quotes from the client request so every
-                  deliverable has traceable evidence.
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  Explicitly stated by the client with verbatim source evidence.
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.04] p-4">
-            <div className="flex items-start gap-3">
+          <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.04] p-3.5">
+            <div className="flex items-start gap-2.5">
               <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
               <div>
-                <h3 className="text-sm font-medium text-slate-200">
-                  Unclear Requirements
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+                  UNCLEAR
                 </h3>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
-                  Vague timelines, conflicting tools, or subjective goals
-                  flagged with targeted follow-up questions.
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  Mentioned in the request but ambiguous or lacking detail.
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.04] p-4">
-            <div className="flex items-start gap-3">
+          <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.04] p-3.5">
+            <div className="flex items-start gap-2.5">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
               <div>
-                <h3 className="text-sm font-medium text-slate-200">
-                  Missing Decisions
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-rose-300">
+                  MISSING
                 </h3>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
-                  Critical gaps (auth, integrations, compliance, ownership)
-                  surfaced before engineering estimates begin.
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  Relevant decisions not provided — never invented or guessed.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/[0.04] p-3.5">
+            <div className="flex items-start gap-2.5">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
+                  AGREED
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  Scope explicitly reviewed and approved by the client for a
+                  specific brief version.
                 </p>
               </div>
             </div>
@@ -84,7 +97,7 @@ export function EmptyState({ onLoadSample }: EmptyStateProps) {
 
       <div className="mt-6 flex flex-col gap-3 border-t border-slate-800/80 pt-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-slate-500">
-          Need a realistic starting point?
+          Want to see how BriefReady handles an incomplete request?
         </p>
         <button
           type="button"

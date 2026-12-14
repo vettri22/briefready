@@ -170,6 +170,23 @@ export function ClientReviewPortal({ token }: ClientReviewPortalProps) {
 
         {!loading && snapshot && (
           <div className="space-y-6">
+            {/* Client Guidance Banner */}
+            <div className="rounded-2xl border border-cyan-500/25 bg-gradient-to-r from-cyan-500/[0.08] via-violet-500/[0.06] to-transparent p-4 text-xs leading-relaxed text-slate-300">
+              <strong className="font-semibold text-cyan-200">
+                Welcome to your Project Brief Review:
+              </strong>{" "}
+              Please review the confirmed requirements below, answer any open
+              clarification questions at the bottom, and choose{" "}
+              <span className="font-medium text-emerald-300">
+                Approve Scope
+              </span>{" "}
+              or{" "}
+              <span className="font-medium text-amber-300">
+                Request Changes
+              </span>
+              .
+            </div>
+
             {/* Overview */}
             <section className="rounded-2xl border border-slate-800 bg-[#090e1f] p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -198,7 +215,8 @@ export function ClientReviewPortal({ token }: ClientReviewPortalProps) {
               <div className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
                 <ShieldCheck className="h-4 w-4" />
                 <span>
-                  Confirmed Requirements ({snapshot.confirmedRequirements.length})
+                  SAID — Confirmed Requirements (
+                  {snapshot.confirmedRequirements.length})
                 </span>
               </div>
               {snapshot.confirmedRequirements.length === 0 ? (
@@ -232,7 +250,9 @@ export function ClientReviewPortal({ token }: ClientReviewPortalProps) {
               <section className="rounded-2xl border border-amber-500/25 bg-[#090e1f] p-6 space-y-3">
                 <div className="flex items-center gap-2 text-sm font-semibold text-amber-300">
                   <AlertTriangle className="h-4 w-4" />
-                  <span>Open Decisions (TO BE CONFIRMED)</span>
+                  <span>
+                    UNCLEAR &amp; MISSING — Open Decisions (TO BE CONFIRMED)
+                  </span>
                 </div>
                 {snapshot.unclearRequirements.map((u) => (
                   <div

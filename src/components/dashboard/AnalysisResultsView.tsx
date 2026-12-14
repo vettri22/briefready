@@ -17,7 +17,9 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { ClarificationQuestionsPanel } from "@/components/dashboard/ClarificationQuestionsPanel";
+import type { ClientReviewRecord } from "@/components/editor/LivingBriefEditor";
 import type { ClarificationQuestion } from "@/lib/brief/clarification-questions";
+import type { ProjectStatus } from "@/lib/projects/project-store";
 import { cn } from "@/lib/utils/cn";
 import type { BriefAnalysisResult, EvidenceLocation } from "@/types/brief";
 
@@ -27,6 +29,10 @@ interface AnalysisResultsViewProps {
   onOpenEditor?: () => void;
   clarificationQuestions?: ClarificationQuestion[];
   onClarificationQuestionsChange?: (updated: ClarificationQuestion[]) => void;
+  projectStatus?: ProjectStatus;
+  briefVersion?: number;
+  approvedBriefVersion?: number | null;
+  clientReviews?: ClientReviewRecord[];
 }
 
 const PRIORITY_STYLES: Record<"P0" | "P1" | "P2", string> = {
@@ -47,10 +53,17 @@ export function AnalysisResultsView({
   onOpenEditor,
   clarificationQuestions,
   onClarificationQuestionsChange,
+  projectStatus = "draft",
+  briefVersion = 1,
+  approvedBriefVersion = null,
+  clientReviews = [],
 }: AnalysisResultsViewProps) {
   const [showOriginalRequest, setShowOriginalRequest] = useState(false);
   const [activeHighlight, setActiveHighlight] =
     useState<EvidenceLocation | null>(null);
+  const [activeSourceCardId, setActiveSourceCardId] = useState<string | null>(
+    null
+  );
   const originalRequestRef = useRef<HTMLElement>(null);
 
   const totalItems =
@@ -58,15 +71,36 @@ export function AnalysisResultsView({
     result.unclearRequirements.length +
     result.missingDecisions.length;
 
-  function handleFocusEvidence(location: EvidenceLocation) {
+  const p0QuestionCount = (clarificationQuestions ?? []).filter(
+    (q) => q.priority === "P0"
+  ).length;
+
+  const latestApproval = clientReviews.find((r) => r.decision === "approved");
+  const isAgreedCurrent =
+    projectStatus === "approved" &&
+    approvedBriefVersion !== null &&
+    approvedBriefVersion === briefVersion;
+  const isStaleApproval =
+    approvedBriefVersion !== null &&
+    briefVersion > approvedBriefVersion &&
+    projectStatus !== "approved";
+
+  function handleFocusEvidence(location: EvidenceLocation, cardId?: string) {
     setShowOriginalRequest(true);
     setActiveHighlight(location);
+    setActiveSourceCardId(cardId ?? null);
     window.setTimeout(() => {
       originalRequestRef.current?.scrollIntoView({
         behavior: "smooth",
         block: "nearest",
       });
     }, 50);
+  }
+
+  function handleReturnToCard() {
+    if (!activeSourceCardId) return;
+    const el = document.getElementById(`req-card-${activeSourceCardId}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   function renderHighlightedOriginalRequest() {
@@ -156,52 +190,83 @@ export function AnalysisResultsView({
         )}
       </section>
 
-      {/* Scope Integrity Summary */}
+      {/* Evidence & Scope Integrity + AGREED Readiness */}
       <section
-        aria-label="Scope Integrity Summary"
-        className="rounded-2xl border border-cyan-500/25 bg-[#090e1f]/95 p-5"
+        aria-label="Evidence Integrity and Project Readiness"
+        className="rounded-2xl border border-cyan-500/25 bg-[#090e1f]/95 p-5 space-y-4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <span className="font-mono text-[11px] uppercase tracking-wider text-cyan-400">
-              Scope Integrity Indicator
+              Evidence Integrity &amp; Project Readiness
             </span>
             <p className="mt-0.5 text-[11px] text-slate-400">
-              Measures verbatim client evidence coverage &amp; scope protection
-              (not an AI accuracy score).
+              Verified counts from source evidence — never an arbitrary AI
+              confidence percentage.
             </p>
           </div>
-          <span className="font-mono text-xl font-semibold text-cyan-300">
-            {result.scopeIntegrity.verifiedEvidencePercentage}%
+          <span
+            className={cn(
+              "rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase",
+              isAgreedCurrent
+                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                : projectStatus === "in_review"
+                  ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-300"
+                  : projectStatus === "changes_requested"
+                    ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                    : "border-slate-700 bg-slate-900 text-slate-300"
+            )}
+          >
+            {isAgreedCurrent
+              ? `AGREED · v${approvedBriefVersion}`
+              : isStaleApproval
+                ? `Approval Stale (v${approvedBriefVersion} vs v${briefVersion})`
+                : `${projectStatus.replace("_", " ")} · v${briefVersion}`}
           </span>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.05] p-2.5 text-center">
             <div className="font-mono text-base font-semibold text-emerald-300">
-              {result.scopeIntegrity.verifiedClaimsCount}
+              {result.confirmedRequirements.length}
             </div>
-            <div className="text-[10px] text-slate-400">Verified Claims</div>
-          </div>
-          <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.05] p-2.5 text-center">
-            <div className="font-mono text-base font-semibold text-rose-300">
-              {result.scopeIntegrity.rejectedUnsupportedClaimsCount}
-            </div>
-            <div className="text-[10px] text-slate-400">Rejected Claims</div>
+            <div className="text-[10px] text-slate-400">SAID (Verified)</div>
           </div>
           <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.05] p-2.5 text-center">
             <div className="font-mono text-base font-semibold text-amber-300">
-              {result.scopeIntegrity.unresolvedDecisionsCount}
+              {result.unclearRequirements.length}
             </div>
-            <div className="text-[10px] text-slate-400">
-              Unresolved Decisions
+            <div className="text-[10px] text-slate-400">UNCLEAR</div>
+          </div>
+          <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.05] p-2.5 text-center">
+            <div className="font-mono text-base font-semibold text-rose-300">
+              {result.missingDecisions.length}
             </div>
+            <div className="text-[10px] text-slate-400">MISSING</div>
           </div>
           <div className="rounded-xl border border-violet-500/20 bg-violet-500/[0.05] p-2.5 text-center">
             <div className="font-mono text-base font-semibold text-violet-300">
-              {result.scopeIntegrity.contradictionsCount}
+              {result.scopeIntegrity.rejectedUnsupportedClaimsCount}
             </div>
-            <div className="text-[10px] text-slate-400">Contradictions</div>
+            <div className="text-[10px] text-slate-400">Blocked Claims</div>
+          </div>
+        </div>
+
+        {/* Concrete Readiness Checklist */}
+        <div className="rounded-xl border border-slate-800 bg-[#050814]/80 px-3.5 py-2.5 text-xs text-slate-300 space-y-1">
+          <div>
+            {p0QuestionCount > 0
+              ? `• ${p0QuestionCount} P0 blocking clarification question(s) still unanswered.`
+              : "• No P0 blocking questions remaining."}
+          </div>
+          <div>
+            {isAgreedCurrent
+              ? `• Client AGREED on Brief v${approvedBriefVersion}${latestApproval ? ` (${latestApproval.reviewer_name} on ${new Date(latestApproval.created_at).toLocaleDateString()})` : ""}.`
+              : isStaleApproval
+                ? `• Brief edited to v${briefVersion} after v${approvedBriefVersion} approval — new client approval required.`
+                : projectStatus === "in_review"
+                  ? "• Client review link active — awaiting client response."
+                  : "• Current brief version not yet approved by client."}
           </div>
         </div>
       </section>
@@ -286,18 +351,32 @@ export function AnalysisResultsView({
         {showOriginalRequest && (
           <div className="mt-3 space-y-2">
             {activeHighlight && (
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-3 py-1.5 text-[11px] text-cyan-200">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-3 py-1.5 text-[11px] text-cyan-200">
                 <span>
                   Highlighting evidence at Line {activeHighlight.lineNumber} (chars{" "}
                   {activeHighlight.startIndex}–{activeHighlight.endIndex})
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveHighlight(null)}
-                  className="text-[10px] underline hover:text-white"
-                >
-                  Clear highlight
-                </button>
+                <div className="flex items-center gap-3">
+                  {activeSourceCardId && (
+                    <button
+                      type="button"
+                      onClick={handleReturnToCard}
+                      className="text-[10px] font-medium text-cyan-100 underline hover:text-white"
+                    >
+                      Return to requirement
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveHighlight(null);
+                      setActiveSourceCardId(null);
+                    }}
+                    className="text-[10px] underline hover:text-white"
+                  >
+                    Clear highlight
+                  </button>
+                </div>
               </div>
             )}
             <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-800 bg-[#050814] p-3 font-sans text-xs leading-relaxed text-slate-300">
@@ -307,14 +386,20 @@ export function AnalysisResultsView({
         )}
       </section>
 
-      {/* 3. Confirmed Requirements */}
+      {/* 3. SAID — Explicitly Stated Requirements */}
       <section className="rounded-2xl border border-slate-800/80 bg-[#090e1f]/90 p-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-            <h3 className="text-sm font-semibold text-slate-100">
-              3. Confirmed Requirements
-            </h3>
+        <div className="mb-3 flex items-start justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+              <h3 className="text-sm font-semibold text-slate-100">
+                3. SAID — Explicitly Stated Requirements
+              </h3>
+            </div>
+            <p className="mt-0.5 text-[11px] text-slate-400">
+              Verified against exact verbatim quotations from the original
+              client request.
+            </p>
           </div>
           <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-xs text-emerald-300">
             {result.confirmedRequirements.length}
@@ -330,6 +415,7 @@ export function AnalysisResultsView({
             {result.confirmedRequirements.map((item) => (
               <article
                 key={item.id}
+                id={`req-card-${item.id}`}
                 className="rounded-xl border border-emerald-500/20 bg-[#0d1428]/70 p-3.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -365,7 +451,9 @@ export function AnalysisResultsView({
                     </span>
                     <button
                       type="button"
-                      onClick={() => handleFocusEvidence(item.evidenceLocation)}
+                      onClick={() =>
+                        handleFocusEvidence(item.evidenceLocation, item.id)
+                      }
                       className="inline-flex items-center gap-1 text-[10px] text-cyan-300 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400"
                     >
                       Jump to source <ExternalLink className="h-2.5 w-2.5" />
@@ -389,14 +477,20 @@ export function AnalysisResultsView({
         )}
       </section>
 
-      {/* 4. Unclear Requirements */}
+      {/* 4. UNCLEAR — Ambiguous Requirements */}
       <section className="rounded-2xl border border-slate-800/80 bg-[#090e1f]/90 p-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <HelpCircle className="h-4 w-4 text-amber-400" />
-            <h3 className="text-sm font-semibold text-slate-100">
-              4. Unclear Requirements
-            </h3>
+        <div className="mb-3 flex items-start justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <HelpCircle className="h-4 w-4 text-amber-400" />
+              <h3 className="text-sm font-semibold text-slate-100">
+                4. UNCLEAR — Ambiguous Requirements
+              </h3>
+            </div>
+            <p className="mt-0.5 text-[11px] text-slate-400">
+              Mentioned in the request but lacking enough detail to scope
+              confidently.
+            </p>
           </div>
           <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-mono text-xs text-amber-300">
             {result.unclearRequirements.length}
@@ -412,6 +506,7 @@ export function AnalysisResultsView({
             {result.unclearRequirements.map((item) => (
               <article
                 key={item.id}
+                id={`req-card-${item.id}`}
                 className="rounded-xl border border-amber-500/20 bg-[#0d1428]/70 p-3.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -446,7 +541,9 @@ export function AnalysisResultsView({
                     </span>
                     <button
                       type="button"
-                      onClick={() => handleFocusEvidence(item.evidenceLocation)}
+                      onClick={() =>
+                        handleFocusEvidence(item.evidenceLocation, item.id)
+                      }
                       className="inline-flex items-center gap-1 text-[10px] text-cyan-300 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400"
                     >
                       Jump to source <ExternalLink className="h-2.5 w-2.5" />
@@ -473,14 +570,20 @@ export function AnalysisResultsView({
         )}
       </section>
 
-      {/* 5. Missing Decisions */}
+      {/* 5. MISSING — Unprovided Decisions */}
       <section className="rounded-2xl border border-slate-800/80 bg-[#090e1f]/90 p-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 text-rose-400" />
-            <h3 className="text-sm font-semibold text-slate-100">
-              5. Missing Decisions
-            </h3>
+        <div className="mb-3 flex items-start justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-rose-400" />
+              <h3 className="text-sm font-semibold text-slate-100">
+                5. MISSING — Unprovided Decisions
+              </h3>
+            </div>
+            <p className="mt-0.5 text-[11px] text-slate-400">
+              Not explicitly mentioned in the original request. Never invented
+              or assumed.
+            </p>
           </div>
           <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 font-mono text-xs text-rose-300">
             {result.missingDecisions.length}

@@ -8,7 +8,7 @@ export function formatBriefAsMarkdown(brief: LivingBriefDocument): string {
   lines.push("");
   lines.push(`- **Project Type:** ${brief.overview.projectType}`);
   lines.push(
-    `- **Evidence Coverage:** ${brief.evidenceMetadata.verifiedEvidencePercentage}% verified | ${brief.evidenceMetadata.rejectedUnsupportedClaimsCount} unsupported claim(s) blocked`
+    `- **Evidence Summary:** ${brief.confirmedRequirements.length} SAID (verified) | ${brief.unclearRequirements.length} UNCLEAR | ${brief.missingDecisions.length} MISSING | ${brief.evidenceMetadata.rejectedUnsupportedClaimsCount} unsupported claim(s) blocked`
   );
   lines.push(`- **Last Updated:** ${brief.updatedAt}`);
   lines.push("");
@@ -19,7 +19,7 @@ export function formatBriefAsMarkdown(brief: LivingBriefDocument): string {
   lines.push(`**Summary:** ${brief.overview.projectSummary}`);
   lines.push("");
 
-  lines.push("## 2. Confirmed Requirements (Evidence-Verified)");
+  lines.push("## 2. SAID — Confirmed Requirements (Evidence-Verified)");
   if (brief.confirmedRequirements.length === 0) {
     lines.push("_No confirmed requirements with verified verbatim evidence._");
   } else {
@@ -246,7 +246,7 @@ export async function downloadBriefAsPdf(
   doc.setFontSize(9);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    `BriefReady Evidence-Verified Brief | Type: ${brief.overview.projectType} | Evidence Coverage: ${brief.evidenceMetadata.verifiedEvidencePercentage}%`,
+    `BriefReady Evidence-First Brief | Type: ${brief.overview.projectType} | SAID: ${brief.confirmedRequirements.length} | UNCLEAR: ${brief.unclearRequirements.length} | MISSING: ${brief.missingDecisions.length}`,
     margin,
     y
   );

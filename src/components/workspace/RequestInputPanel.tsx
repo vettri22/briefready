@@ -45,11 +45,15 @@ export function RequestInputPanel({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
         <div>
           <span className="font-mono text-[11px] uppercase tracking-wider text-cyan-400">
-            Step 01 &middot; Intake
+            Step 01 &middot; Client Request Intake
           </span>
-          <h1 className="mt-0.5 text-lg font-semibold tracking-tight text-slate-100">
+          <h1 className="mt-0.5 text-lg font-semibold tracking-tight text-slate-50">
             Client Project Request
           </h1>
+          <p className="mt-0.5 text-xs text-slate-400">
+            Paste any email, chat message, or transcript — even a short note
+            works.
+          </p>
         </div>
 
         <SampleRequestMenu

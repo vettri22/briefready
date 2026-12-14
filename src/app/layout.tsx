@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "BriefReady — Evidence-Based Project Brief Intelligence",
+  title: "BriefReady — Evidence-First Project Intelligence",
   description:
-    "Transform incomplete client project requests into evidence-based, editable project briefs. Distinguish confirmed requirements, unclear items, and missing decisions without inventing scope.",
+    "Know what was said. Discover what is missing. Agree before you build. Turn client requests into evidence-backed project briefs with verified requirements, clarification workflows, and client approval.",
 };
 
 export default function RootLayout({

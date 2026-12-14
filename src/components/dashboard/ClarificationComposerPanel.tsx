@@ -82,11 +82,17 @@ export function ClarificationComposerPanel({
   return (
     <div className="rounded-xl border border-cyan-500/25 bg-[#050814]/80 p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <MessageSquare className="h-4 w-4 text-cyan-400" />
-          <span className="text-xs font-semibold text-slate-100">
-            Intelligent Client Clarification Composer
-          </span>
+        <div>
+          <div className="flex items-center gap-2">
+            <MessageSquare className="h-4 w-4 text-cyan-400" />
+            <span className="text-xs font-semibold text-slate-100">
+              Intelligent Client Clarification Composer
+            </span>
+          </div>
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            Drafts messages strictly from selected unresolved questions to
+            resolve uncertainty — never invents scope or sends automatically.
+          </p>
         </div>
         <button
           type="button"

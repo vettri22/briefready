@@ -50,7 +50,7 @@ export function BrandLogo({ className, showTagline = false }: BrandLogoProps) {
         </div>
         {showTagline && (
           <span className="hidden text-xs text-slate-400 sm:block">
-            Evidence-first project brief intelligence
+            Evidence-first project intelligence
           </span>
         )}
       </div>

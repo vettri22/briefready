@@ -29,23 +29,23 @@ export function AppShell({
 }: AppShellProps) {
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#050814]/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#050814]/90 shadow-[0_8px_30px_-12px_rgba(0,0,0,0.7)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <BrandLogo showTagline />
 
           <nav
             aria-label="Primary navigation"
-            className="flex items-center gap-1 rounded-xl border border-slate-800/90 bg-[#090e1f]/90 p-1"
+            className="flex items-center gap-1 rounded-xl border border-slate-800/90 bg-[#090e1f]/95 p-1 shadow-inner shadow-black/40"
           >
             <button
               type="button"
               onClick={() => onTabChange("workspace")}
               aria-current={activeTab === "workspace" ? "page" : undefined}
               className={cn(
-                "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 sm:px-3 sm:text-sm",
+                "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 sm:px-3.5 sm:text-sm",
                 activeTab === "workspace"
-                  ? "bg-violet-500/15 text-slate-100 shadow-[inset_0_0_0_1px_rgba(139,92,246,0.35)]"
-                  : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
+                  ? "bg-violet-500/20 text-white shadow-[inset_0_0_0_1px_rgba(139,92,246,0.45)]"
+                  : "text-slate-400 hover:bg-slate-800/70 hover:text-slate-100"
               )}
             >
               <FileCheck2 className="h-4 w-4 text-cyan-400" />
@@ -57,16 +57,19 @@ export function AppShell({
               onClick={() => onTabChange("analysis")}
               aria-current={activeTab === "analysis" ? "page" : undefined}
               className={cn(
-                "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 sm:px-3 sm:text-sm",
+                "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 sm:px-3.5 sm:text-sm",
                 activeTab === "analysis"
-                  ? "bg-violet-500/15 text-slate-100 shadow-[inset_0_0_0_1px_rgba(139,92,246,0.35)]"
-                  : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
+                  ? "bg-violet-500/20 text-white shadow-[inset_0_0_0_1px_rgba(139,92,246,0.45)]"
+                  : "text-slate-400 hover:bg-slate-800/70 hover:text-slate-100"
               )}
             >
               <LineChart className="h-4 w-4 text-violet-400" />
               <span>Analysis</span>
               {hasAnalysis && (
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                <span
+                  title="Analysis ready"
+                  className="h-1.5 w-1.5 rounded-full bg-emerald-400"
+                />
               )}
             </button>
 
@@ -75,10 +78,10 @@ export function AppShell({
               onClick={() => onTabChange("editor")}
               aria-current={activeTab === "editor" ? "page" : undefined}
               className={cn(
-                "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 sm:px-3 sm:text-sm",
+                "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 sm:px-3.5 sm:text-sm",
                 activeTab === "editor"
-                  ? "bg-violet-500/15 text-slate-100 shadow-[inset_0_0_0_1px_rgba(139,92,246,0.35)]"
-                  : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
+                  ? "bg-violet-500/20 text-white shadow-[inset_0_0_0_1px_rgba(139,92,246,0.45)]"
+                  : "text-slate-400 hover:bg-slate-800/70 hover:text-slate-100"
               )}
             >
               <FileEdit className="h-4 w-4 text-cyan-400" />

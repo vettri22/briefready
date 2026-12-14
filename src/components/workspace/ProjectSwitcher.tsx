@@ -80,9 +80,9 @@ export function ProjectSwitcher({
   }
 
   return (
-    <div className="mb-5 rounded-2xl border border-slate-800/85 bg-[#090e1f]/90 p-3.5 shadow-lg">
+    <div className="mb-6 rounded-2xl border border-slate-800/85 bg-[#090e1f]/90 px-4 py-3 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.75)]">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Active Project Dropdown */}
           <div className="relative">
             <button
